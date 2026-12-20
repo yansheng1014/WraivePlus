@@ -29,6 +29,15 @@ android {
     }
 
     signingConfigs {
+        val debugKeystorePath = System.getenv("DEBUG_KEYSTORE_PATH")
+        if (!debugKeystorePath.isNullOrBlank()) {
+            getByName("debug") {
+                storeFile = file(debugKeystorePath)
+                storePassword = System.getenv("DEBUG_KEYSTORE_PASSWORD") ?: "android"
+                keyAlias = System.getenv("DEBUG_KEY_ALIAS") ?: "androiddebugkey"
+                keyPassword = System.getenv("DEBUG_KEY_PASSWORD") ?: "android"
+            }
+        }
         if (keystoreProperties.isNotEmpty()) {
             create("release") {
                 storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))

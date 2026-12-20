@@ -61,15 +61,14 @@ jobs:
             echo "DEBUG_KEYSTORE_BASE64 not set; using default ephemeral debug keystore."
             exit 0
           fi
-          mkdir -p "$HOME/.android"
-          printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$HOME/.android/debug.keystore"
-          chmod 600 "$HOME/.android/debug.keystore"
-          if [ -n "${ANDROID_USER_HOME:-}" ] && [ "$ANDROID_USER_HOME" != "$HOME/.android" ]; then
-            mkdir -p "$ANDROID_USER_HOME"
-            cp "$HOME/.android/debug.keystore" "$ANDROID_USER_HOME/debug.keystore"
-            chmod 600 "$ANDROID_USER_HOME/debug.keystore"
-          fi
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
+          KS="$RUNNER_TEMP/wraiveplus-debug.keystore"
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KS"
+          chmod 600 "$KS"
+          INFO="$(keytool -list -v -keystore "$KS" -storepass android -alias androiddebugkey)"
+          EXPECTED="$(printf '%s\n' "$INFO" | awk -F'SHA256:' '/SHA256:/ {gsub(/[^0-9A-Fa-f]/, "", $2); print tolower($2); exit}')"
+          echo "Expected debug cert SHA-256: $EXPECTED"
+          echo "DEBUG_KEYSTORE_PATH=$KS" >> "$GITHUB_ENV"
+          echo "EXPECTED_DEBUG_SHA256=$EXPECTED" >> "$GITHUB_ENV"
 
       - name: Run unit tests
         if: ${{ inputs.run_tests }}
@@ -86,9 +85,18 @@ jobs:
         run: |
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
           if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+            OUT="$("$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk)"
+            echo "$OUT"
+            ACTUAL="$(printf '%s\n' "$OUT" | awk '/SHA-256 digest:/ {print tolower($NF); exit}')"
           else
-            keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk
+            OUT="$(keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk)"
+            echo "$OUT"
+            ACTUAL="$(printf '%s\n' "$OUT" | awk -F'SHA256:' '/SHA256:/ {gsub(/[^0-9A-Fa-f]/, "", $2); print tolower($2); exit}')"
+          fi
+          echo "Actual APK cert SHA-256: $ACTUAL"
+          if [ -n "${EXPECTED_DEBUG_SHA256:-}" ] && [ "$ACTUAL" != "$EXPECTED_DEBUG_SHA256" ]; then
+            echo "ERROR: APK certificate does not match fixed debug keystore!"
+            exit 1
           fi
 
       - name: Upload Debug APK
