@@ -38,7 +38,17 @@ jobs:
             SDKMANAGER="$(command -v sdkmanager)"
           fi
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platforms;android-37" "platform-tools"
+          for CH in 0 1 2 3; do
+            MATCH="$("$SDKMANAGER" --list --channel="$CH" 2>/dev/null | awk '$1 ~ /^platforms;android-37(\.[0-9]+)?$/ {print $1; exit}')"
+            if [ -n "$MATCH" ]; then
+              echo "Found $MATCH on channel $CH"
+              "$SDKMANAGER" --channel="$CH" "$MATCH" "platform-tools"
+              exit 0
+            fi
+          done
+          echo "Exact android-37 match not found; listing related packages:"
+          "$SDKMANAGER" --list --channel=3 2>/dev/null | grep -E "platforms;android-3[6-8]|platforms;android-[A-Z]" || true
+          "$SDKMANAGER" "platform-tools"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
