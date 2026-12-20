@@ -848,6 +848,8 @@ private fun ReasoningEffortSelectionDialog(
     onDismiss: () -> Unit,
     onSelect: (ReasoningEffort?) -> Unit
 ) {
+    val followAssistantLabel = tr("跟随助手")
+    val defaultEffortLabel = tr(reasoningEffortLabel(defaultEffort))
     WearSelectionDialog(
         visible = visible,
         title = "思考强度",
@@ -857,7 +859,7 @@ private fun ReasoningEffortSelectionDialog(
         onSelect = onSelect,
         optionLabel = { effort ->
             if (effort == null) {
-                "${tr("跟随助手")} · ${tr(reasoningEffortLabel(defaultEffort))}"
+                "$followAssistantLabel · $defaultEffortLabel"
             } else {
                 reasoningEffortLabel(effort)
             }

@@ -248,23 +248,6 @@ class ChatEngine(
         jobs[conversation.id] = job
         return job
     }
-                ?: messages.lastOrNull { it.role == MessageRole.ASSISTANT }
-                ?: return@launch
-            val retained = messages.filter { it.createdAt < lastAssistant.createdAt }
-            if (conversation.temporary) {
-                _temporaryMessages.value += conversation.id to retained
-            } else {
-                repository.deleteMessagesFrom(
-                    conversation.id,
-                    lastAssistant.createdAt,
-                    inclusive = true
-                )
-            }
-            generate(conversation, retained)
-        }
-        jobs[conversation.id] = job
-        return job
-    }
 
     suspend fun editUserMessage(
         conversation: Conversation,
